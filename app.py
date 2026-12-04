@@ -90,6 +90,8 @@ for each, and made the app explain every grade in plain English.
 
 The watchlist is the mix of stocks and index funds I actually follow.
 """
+# Zoom buttons above the price chart, in months back from the latest price (None = everything loaded).
+CHART_RANGES = {"1M": 1, "6M": 6, "1Y": 12, "All": None}
 PERIODS = {"1Y": "1y", "3Y": "3y", "5Y": "5y", "10Y": "10y"}
 PAGES = ["Report card", "Compare", "Methodology", "Terms & privacy"]
 
@@ -100,6 +102,8 @@ if "query" not in st.session_state:
     st.session_state.query = params.get("q", "NVDA")
 if "page" not in st.session_state:
     st.session_state.page = params.get("page") if params.get("page") in PAGES else "Report card"
+if "chart_range" not in st.session_state:
+    st.session_state.chart_range = "1Y"
 if "period_label" not in st.session_state:
     st.session_state.period_label = params.get("period") if params.get("period") in PERIODS else "5Y"
 
@@ -144,11 +148,26 @@ def use_preset_group():
         st.session_state.compare_input = ", ".join(PRESETS[st.session_state.compare_group])
 
 
+# --------------------------------------------------------- Top navigation
+def remember_page():
+    """Clicking the tab that's already open would clear it, so fall back to the last page."""
+    if st.session_state.page is None:
+        st.session_state.page = st.session_state.get("last_page", "Report card")
+    st.session_state.last_page = st.session_state.page
+
+
+brand, nav = st.columns([1, 2], vertical_alignment="center")
+with brand:
+    st.html('<div class="rc-brand">Stock Report Card</div>')
+with nav:
+    st.segmented_control("Page", PAGES, key="page", on_change=remember_page,
+                         format_func=lambda p: "Terms" if p == "Terms & privacy" else p,  # fits on phones
+                         label_visibility="collapsed", width="stretch")
+page = st.session_state.page or "Report card"
+
 # ------------------------------------------------------------------ Sidebar
 with st.sidebar:
-    st.markdown("### Stock Report Card")
-    page = st.radio("Page", PAGES, key="page", label_visibility="collapsed")
-    st.divider()
+    st.markdown("### Settings")
     period_label = st.segmented_control("Time period", list(PERIODS), key="period_label",
                                         help="Used for the risk metrics and the charts.")
     period = PERIODS.get(period_label or "5Y")
@@ -210,6 +229,14 @@ def report_card_page():
 
     if ticker in WATCHLIST:
         st.caption(f"On my watchlist: {WATCHLIST[ticker]}")
+
+    window = st.segmented_control("Price chart range", list(CHART_RANGES), key="chart_range",
+                                  label_visibility="collapsed") or "1Y"
+    months = CHART_RANGES[window]
+    shown = prices if months is None else prices[prices.index >= prices.index[-1] - pd.DateOffset(months=months)]
+    if len(shown) < 2:
+        shown = prices
+    st.plotly_chart(ui.price_chart(shown, ticker, currency), width="stretch")
 
     excess = metrics["annual_return"] - metrics["market_annual_return"]
     cap_label = "Market cap" if currency == "USD" else f"Market cap ({currency})"
