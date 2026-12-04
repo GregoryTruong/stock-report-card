@@ -186,6 +186,7 @@ def test_methodology_explains_why_i_built_it():
 def test_price_chart_range_buttons(window):
     at = run_app(q="AAPL")
     at.session_state["chart_range"] = window
+    at.session_state["last_chart_range"] = window  # what clicking the button records
     at.run()
     assert not at.exception
     assert len(at.get("plotly_chart")) >= 2  # the price chart plus the performance charts
@@ -197,3 +198,27 @@ def test_top_tabs_switch_pages():
     at.run()
     assert not at.exception
     assert any("Why I built this" in h.value for h in at.header)
+
+
+def test_chart_range_survives_visiting_another_page():
+    at = run_app(q="AAPL")
+    at.session_state["chart_range"] = "6M"
+    at.session_state["last_chart_range"] = "6M"
+    at.run()
+    at.session_state["page"] = "Compare"
+    at.run()
+    at.session_state["page"] = "Report card"
+    at.run()
+    assert not at.exception
+    assert at.session_state["chart_range"] == "6M"
+
+
+def test_clicking_the_open_tab_or_period_again_keeps_it():
+    at = run_app(page="Compare")
+    assert at.session_state["last_page"] == "Compare"  # remembered from the link, not only from a click
+    at.session_state["page"] = None  # what Streamlit stores when the open tab is clicked again
+    at.session_state["period_label"] = None
+    at.run()
+    assert not at.exception
+    assert any("Compare stocks" in h.value for h in at.header)
+    assert at.query_params["period"] in ("5Y", ["5Y"])

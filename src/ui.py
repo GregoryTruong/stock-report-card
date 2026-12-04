@@ -178,8 +178,8 @@ table.rc-table td {{ padding: 10px 12px; border-bottom: 1px solid {T.TRACK}; col
   .rc-stat:nth-child(n+3) {{ border-top: 1px solid {T.BORDER}; }}
 }}
 @media (max-width: 640px) {{
-  [data-testid="stButtonGroup"] button {{ padding: 4px 8px !important; min-width: 0 !important; font-size: .85rem; }}
-  [data-testid="stButtonGroup"] button p {{ font-size: .85rem; }}
+  .st-key-topnav [data-testid="stButtonGroup"] button {{ padding: 4px 8px !important; min-width: 0 !important; }}
+  .st-key-topnav [data-testid="stButtonGroup"] button p {{ font-size: .85rem; }}
   .rc-sheet {{ grid-template-columns: 1fr; }}
   .rc-overall {{ border-right: 0; border-bottom: 1px solid {T.BORDER}; }}
   table.rc-subjects th.comment, table.rc-subjects td.comment {{ display: none; }}
