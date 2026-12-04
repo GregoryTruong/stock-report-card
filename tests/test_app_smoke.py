@@ -180,3 +180,20 @@ def test_methodology_explains_why_i_built_it():
     assert not at.exception
     text = " ".join(m.value for m in at.markdown)
     assert "TFSA" in text and "Why these cutoffs" in text
+
+
+@pytest.mark.parametrize("window", ["1M", "6M", "1Y", "All"])
+def test_price_chart_range_buttons(window):
+    at = run_app(q="AAPL")
+    at.session_state["chart_range"] = window
+    at.run()
+    assert not at.exception
+    assert len(at.get("plotly_chart")) >= 2  # the price chart plus the performance charts
+
+
+def test_top_tabs_switch_pages():
+    at = run_app()
+    at.session_state["page"] = "Methodology"
+    at.run()
+    assert not at.exception
+    assert any("Why I built this" in h.value for h in at.header)
