@@ -95,6 +95,9 @@ h1, h2, h3 {{ font-family: {SERIF} !important; font-weight: 700 !important; lett
 .rc-label {{ font-size: .74rem; color: {T.MUTED}; text-transform: uppercase; letter-spacing: .09em; }}
 .rc-num {{ font-family: {MONO}; font-variant-numeric: tabular-nums; }}
 
+/* Top bar */
+.rc-brand {{ font-family: {SERIF}; font-weight: 700; font-size: 1.25rem; color: {T.TEXT}; }}
+
 /* Masthead */
 .rc-hero {{ padding: 4px 0 18px; border-bottom: 1px solid {T.BORDER}; margin-bottom: 18px; }}
 .rc-hero h1 {{ font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.1; margin: 6px 0 10px; padding: 0;
@@ -175,6 +178,8 @@ table.rc-table td {{ padding: 10px 12px; border-bottom: 1px solid {T.TRACK}; col
   .rc-stat:nth-child(n+3) {{ border-top: 1px solid {T.BORDER}; }}
 }}
 @media (max-width: 640px) {{
+  .st-key-topnav [data-testid="stButtonGroup"] button {{ padding: 4px 8px !important; min-width: 0 !important; }}
+  .st-key-topnav [data-testid="stButtonGroup"] button p {{ font-size: .85rem; }}
   .rc-sheet {{ grid-template-columns: 1fr; }}
   .rc-overall {{ border-right: 0; border-bottom: 1px solid {T.BORDER}; }}
   table.rc-subjects th.comment, table.rc-subjects td.comment {{ display: none; }}
@@ -352,6 +357,19 @@ def _style(fig: go.Figure, height: int = 360) -> go.Figure:
     )
     fig.update_xaxes(showgrid=False, linecolor=T.BORDER, tickfont={"color": T.MUTED})
     fig.update_yaxes(gridcolor=T.GRID, zeroline=False, tickfont={"color": T.MUTED})
+    return fig
+
+
+def price_chart(prices: pd.Series, ticker: str, currency: str = "USD") -> go.Figure:
+    """The share price over whatever stretch of time it's given."""
+    prefix = "$" if currency == "USD" else ""
+    suffix = "" if currency == "USD" else f" {currency}"
+    fig = go.Figure()
+    fig.add_scatter(x=prices.index, y=prices, name=ticker, line={"color": T.STOCK_COLOR, "width": 1.8},
+                    hovertemplate=f"{prefix}%{{y:,.2f}}{suffix}<extra></extra>")
+    fig.update_yaxes(tickprefix=prefix, tickformat=",.2f" if prices.max() < 100 else ",.0f")
+    fig = _style(fig, height=300)
+    fig.update_layout(showlegend=False, margin={"l": 8, "r": 8, "t": 12, "b": 8})
     return fig
 
 

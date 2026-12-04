@@ -90,6 +90,8 @@ for each, and made the app explain every grade in plain English.
 
 The watchlist is the mix of stocks and index funds I actually follow.
 """
+# Zoom buttons above the price chart, in months back from the latest price (None = everything loaded).
+CHART_RANGES = {"1M": 1, "6M": 6, "1Y": 12, "All": None}
 PERIODS = {"1Y": "1y", "3Y": "3y", "5Y": "5y", "10Y": "10y"}
 PAGES = ["Report card", "Compare", "Methodology", "Terms & privacy"]
 
@@ -102,6 +104,21 @@ if "page" not in st.session_state:
     st.session_state.page = params.get("page") if params.get("page") in PAGES else "Report card"
 if "period_label" not in st.session_state:
     st.session_state.period_label = params.get("period") if params.get("period") in PERIODS else "5Y"
+
+# Button rows (tabs, time period, chart range) clear themselves when you click the button
+# that's already on. Each one remembers its last choice and puts it back instead. The chart
+# range also has to be put back by hand after visiting another page, because Streamlit
+# forgets a widget's value while it isn't on screen.
+DEFAULTS = {"page": "Report card", "period_label": "5Y", "chart_range": "1Y"}
+for key, default in DEFAULTS.items():
+    st.session_state.setdefault(f"last_{key}", st.session_state.get(key) or default)
+
+
+def keep_choice(key: str):
+    """on_change for a button row: undo a deselect, otherwise remember the new choice."""
+    if st.session_state[key] is None:
+        st.session_state[key] = st.session_state[f"last_{key}"]
+    st.session_state[f"last_{key}"] = st.session_state[key]
 
 
 # st.cache_data saves results for an hour so we don't re-download
@@ -144,14 +161,24 @@ def use_preset_group():
         st.session_state.compare_input = ", ".join(PRESETS[st.session_state.compare_group])
 
 
+# --------------------------------------------------------- Top navigation
+brand, nav = st.container(key="topnav").columns([1, 2], vertical_alignment="center")
+with brand:
+    st.html('<div class="rc-brand">Stock Report Card</div>')
+with nav:
+    st.segmented_control("Page", PAGES, key="page", on_change=keep_choice, args=("page",),
+                         format_func=lambda p: "Terms" if p == "Terms & privacy" else p,  # fits on phones
+                         label_visibility="collapsed", width="stretch")
+page = st.session_state.page or st.session_state.last_page
+
 # ------------------------------------------------------------------ Sidebar
 with st.sidebar:
-    st.markdown("### Stock Report Card")
-    page = st.radio("Page", PAGES, key="page", label_visibility="collapsed")
-    st.divider()
+    st.markdown("### Settings")
     period_label = st.segmented_control("Time period", list(PERIODS), key="period_label",
+                                        on_change=keep_choice, args=("period_label",),
                                         help="Used for the risk metrics and the charts.")
-    period = PERIODS.get(period_label or "5Y")
+    period_label = period_label or st.session_state.last_period_label
+    period = PERIODS[period_label]
     st.divider()
     dark_mode = st.toggle("Dark mode", value=THEME == "dark")
     if dark_mode != (THEME == "dark"):
@@ -160,7 +187,7 @@ with st.sidebar:
         switch_theme(THEME)  # a shared link with ?theme= : bring Streamlit's own theme in line
     st.caption("For learning purposes only. Not financial advice.")
 
-st.query_params.update(page=page, period=period_label or "5Y", q=st.session_state.query)
+st.query_params.update(page=page, period=period_label, q=st.session_state.query)
 
 
 # -------------------------------------------------------------- Report card
@@ -210,6 +237,17 @@ def report_card_page():
 
     if ticker in WATCHLIST:
         st.caption(f"On my watchlist: {WATCHLIST[ticker]}")
+
+    st.session_state.chart_range = st.session_state.last_chart_range  # restore after visiting another page
+    window = st.segmented_control("Price chart range", list(CHART_RANGES), key="chart_range",
+                                  on_change=keep_choice, args=("chart_range",),
+                                  label_visibility="collapsed") or st.session_state.last_chart_range
+    months = CHART_RANGES[window]
+    shown = prices if months is None else prices[prices.index >= prices.index[-1] - pd.DateOffset(months=months)]
+    if len(shown) < 2:
+        st.caption(f"Not enough trading days for {window}, so this shows everything loaded.")
+        shown = prices
+    st.plotly_chart(ui.price_chart(shown, ticker, currency), width="stretch")
 
     excess = metrics["annual_return"] - metrics["market_annual_return"]
     cap_label = "Market cap" if currency == "USD" else f"Market cap ({currency})"
